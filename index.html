@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>MINES Finance</title>
+
+<style>
+
+body{
+font-family:Arial;
+background:#0f172a;
+color:white;
+margin:0;
+padding:20px;
+}
+
+h2{
+margin-top:0;
+}
+
+.box{
+background:#1e293b;
+padding:15px;
+margin-bottom:15px;
+border-radius:12px;
+box-shadow:0 4px 10px rgba(0,0,0,0.3);
+}
+
+input{
+width:100%;
+padding:10px;
+margin-top:8px;
+border-radius:8px;
+border:none;
+background:#334155;
+color:white;
+font-size:15px;
+}
+
+button{
+margin-top:10px;
+padding:10px;
+border:none;
+border-radius:8px;
+background:#22c55e;
+color:white;
+cursor:pointer;
+font-size:15px;
+}
+
+button:hover{
+background:#16a34a;
+}
+
+.row{
+display:flex;
+justify-content:space-between;
+margin:5px 0;
+}
+
+.historyItem{
+padding:8px;
+border-bottom:1px solid #334155;
+font-size:14px;
+}
+
+.plus{
+color:#22c55e;
+}
+
+.minus{
+color:#ef4444;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="box">
+
+<h2>💰 Total Saldo</h2>
+
+<div class="row">
+<div>Cash</div>
+<div id="cash"></div>
+</div>
+
+<div class="row">
+<div>Saldo</div>
+<div id="saldo"></div>
+</div>
+
+<div class="row">
+<div>Total</div>
+<div id="total"></div>
+</div>
+
+<div class="row">
+<div>Pengeluaran Hari Ini</div>
+<div id="today"></div>
+</div>
+
+</div>
+
+<div class="box">
+
+<h2>📌 Utang</h2>
+
+<div id="utangList"></div>
+
+<input id="utangInput" placeholder="contoh: ade 200k / -50k ade saldo / -ade saldo">
+
+<button onclick="addUtang()">Simpan Utang</button>
+
+</div>
+
+<div class="box">
+
+<h2>➕ Nambah MINES</h2>
+
+<input id="inputTransaksi" placeholder="contoh: -50k makan saldo">
+
+<button onclick="transaksi()">Simpan</button>
+
+</div>
+
+<div class="box">
+
+<h2>🔎 Cari Riwayat</h2>
+
+<input id="search" onkeyup="render()" placeholder="Cari transaksi">
+
+</div>
+
+<div class="box">
+
+<h2>📜 Riwayat</h2>
+
+<div id="riwayat"></div>
+
+</div>
+
+<script>
+
+
+let data = JSON.parse(localStorage.getItem("finance")) || {
+
+cash:80000,
+saldo:20000,
+utang:{},
+riwayat:[]
+
+}
+
+
+function save(){
+localStorage.setItem("finance",JSON.stringify(data))
+}
+
+
+function format(n){
+
+if(n>=1000000)
+return (n/1000000).toFixed(1)+"jt"
+
+if(n>=1000)
+return (n/1000).toFixed(0)+"k"
+
+return n
+
+}
+
+
+function parseJumlah(text){
+
+text=text.replace("-","")
+
+if(text.includes("jt"))
+return parseFloat(text)*1000000
+
+if(text.includes("k"))
+return parseFloat(text)*1000
+
+return parseInt(text)
+
+}
+
+
+
+function transaksi(){
+
+let input=document.getElementById("inputTransaksi").value.trim().toLowerCase()
+
+if(!input) return
+
+let parts=input.split(" ")
+
+let tipe=parts[0][0]
+
+let jumlah=parseJumlah(parts[0])
+
+let sumber="cash"
+
+if(parts.includes("saldo"))
+sumber="saldo"
+
+if(parts.includes("cash"))
+sumber="cash"
+
+let jenis=parts.slice(1)
+.filter(x=>x!="saldo" && x!="cash")
+.join(" ")
+
+if(tipe=="+")
+data[sumber]+=jumlah
+else
+data[sumber]-=jumlah
+
+
+data.riwayat.unshift({
+
+tanggal:new Date().toLocaleString(),
+jenis:jenis,
+jumlah:jumlah,
+tipe:tipe,
+sumber:sumber
+
+})
+
+
+save()
+render()
+
+document.getElementById("inputTransaksi").value=""
+
+}
+
+
+
+function addUtang(){
+
+let input=document.getElementById("utangInput").value.trim().toLowerCase()
+
+if(!input) return
+
+let parts=input.split(" ")
+
+let nama=""
+let jumlah=0
+let tipe="+"
+let sumber="cash"
+
+
+for(let p of parts){
+
+if(p.startsWith("-") && isNaN(p.substring(1))){
+nama=p.substring(1)
+tipe="lunas"
+}
+
+else if(p.includes("k")||p.includes("jt")||!isNaN(p)){
+
+if(p.startsWith("-")){
+tipe="-"
+jumlah=parseJumlah(p)
+}else{
+jumlah=parseJumlah(p)
+}
+
+}
+
+else if(p=="saldo"||p=="cash"){
+sumber=p
+}
+
+else{
+nama=p
+}
+
+}
+
+
+if(!data.utang[nama])
+data.utang[nama]=0
+
+
+if(tipe=="+"){
+
+data.utang[nama]+=jumlah
+
+data.riwayat.unshift({
+
+tanggal:new Date().toLocaleString(),
+jenis:"utang "+nama,
+jumlah:jumlah,
+tipe:"+",
+sumber:""
+
+})
+
+}
+
+else if(tipe=="-"){
+
+data.utang[nama]-=jumlah
+data[sumber]-=jumlah
+
+data.riwayat.unshift({
+
+tanggal:new Date().toLocaleString(),
+jenis:"bayar utang "+nama,
+jumlah:jumlah,
+tipe:"-",
+sumber:sumber
+
+})
+
+}
+
+else if(tipe=="lunas"){
+
+let sisa=data.utang[nama]
+
+data[sumber]-=sisa
+
+data.riwayat.unshift({
+
+tanggal:new Date().toLocaleString(),
+jenis:"utang "+nama+" lunas",
+jumlah:sisa,
+tipe:"-",
+sumber:sumber
+
+})
+
+delete data.utang[nama]
+
+save()
+render()
+
+document.getElementById("utangInput").value=""
+
+return
+
+}
+
+
+if(data.utang[nama]<=0)
+delete data.utang[nama]
+
+
+save()
+render()
+
+document.getElementById("utangInput").value=""
+
+}
+
+
+
+function render(){
+
+document.getElementById("cash").innerText=format(data.cash)
+
+document.getElementById("saldo").innerText=format(data.saldo)
+
+document.getElementById("total").innerText=format(data.cash+data.saldo)
+
+
+
+let today=0
+let todayDate=new Date().toLocaleDateString()
+
+data.riwayat.forEach(t=>{
+
+if(t.tipe=="-" && t.tanggal.includes(todayDate)){
+today+=t.jumlah
+}
+
+})
+
+document.getElementById("today").innerText="-"+format(today)
+
+
+
+let utangHTML=""
+
+for(let k in data.utang){
+
+if(data.utang[k]>0){
+
+utangHTML+=`
+<div class="row">
+<div>${k}</div>
+<div>${format(data.utang[k])}</div>
+</div>
+`
+
+}
+
+}
+
+document.getElementById("utangList").innerHTML=utangHTML
+
+
+
+let search=document.getElementById("search").value.toLowerCase()
+
+let list=""
+
+data.riwayat.forEach(t=>{
+
+if(t.jenis.toLowerCase().includes(search)){
+
+let warna=t.tipe=="+" ? "plus" : "minus"
+
+list+=`
+
+<div class="historyItem">
+
+<div>${t.tanggal}</div>
+
+<div class="${warna}">
+${t.tipe}${format(t.jumlah)} ${t.jenis} (${t.sumber})
+</div>
+
+</div>
+
+`
+
+}
+
+})
+
+document.getElementById("riwayat").innerHTML=list
+
+}
+
+
+
+render()
+
+
+
+document.getElementById("inputTransaksi")
+.addEventListener("keypress",function(e){
+
+if(e.key==="Enter")
+transaksi()
+
+})
+
+
+document.getElementById("utangInput")
+.addEventListener("keypress",function(e){
+
+if(e.key==="Enter")
+addUtang()
+
+})
+
+</script>
+
+</body>
+</html>
